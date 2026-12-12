@@ -1,0 +1,41 @@
+name: Build Android app
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - name: Build web app and copy into Android project
+        working-directory: web
+        env:
+          VITE_SITE_URL: https://sarvesh-cmyk.github.io/Shrink-ME/
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Build APK
+        working-directory: web/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../shrink-me.apk
+      - name: Publish download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: Shrink Me for Android (build ${{ github.run_number }})
+          make_latest: true
+          body: Download shrink-me.apk on your Android phone and open it to install.
+          files: shrink-me.apk
