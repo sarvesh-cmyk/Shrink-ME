@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '')
-const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').replace(/\s+/g, '')
+// Public project address and public (anon) key. Safe to include in the app:
+// the database's row-level security rules are what protect the data.
+const url = 'https://bjlwopktihoomrxrrxlz.supabase.co'
+const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJqbHdvcGt0aWhvb21yeHJyeGx6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODQyNjIsImV4cCI6MjExMjY2MDI2Mn0.-OGndE3cD8RkidnkyBxTUW0f3CsRFxOT0hGimMqMzRA'
 
 export const configured = Boolean(url && key)
 export const supabase = configured
