@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shrink Me</string>
+    <string name="title_activity_main">Shrink Me</string>
+    <string name="package_name">in.shrinkme.app</string>
+    <string name="custom_url_scheme">in.shrinkme.app</string>
+</resources>

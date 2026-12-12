@@ -1,0 +1,7 @@
+{
+  "appId": "in.shrinkme.app",
+  "appName": "Shrink Me",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

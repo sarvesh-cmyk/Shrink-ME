@@ -1,0 +1,75 @@
+name: Build Android app
+# Builds an installable APK and publishes it as a GitHub Release,
+# so there is always a download link: /releases/latest/download/shrink-me.apk
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+
+      - name: Build web app and copy into Android project
+        working-directory: web
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_JITSI_DOMAIN: ${{ vars.VITE_JITSI_DOMAIN }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Restore signing key (if set up)
+        if: env.HAS_KEYSTORE == 'true'
+        env: { KS: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
+        run: echo "$KS" | base64 -d > web/android/app/release.keystore
+
+      - name: Build APK
+        working-directory: web/android
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -f app/release.keystore ]; then
+            ./gradlew assembleRelease bundleRelease \
+              -Pandroid.injected.signing.store.file=$PWD/app/release.keystore \
+              -Pandroid.injected.signing.store.password="$KS_PASS" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASS"
+            cp app/build/outputs/apk/release/app-release.apk ../../shrink-me.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../../shrink-me-playstore.aab
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../../shrink-me.apk
+          fi
+
+      - name: Publish download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: Shrink Me for Android (build ${{ github.run_number }})
+          make_latest: true
+          body: |
+            Download **shrink-me.apk** on your Android phone and open it to install
+            (allow "Install unknown apps" for your browser when asked).
+          files: |
+            shrink-me.apk
+            shrink-me-playstore.aab
+          fail_on_unmatched_files: false
